@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rotta</title>
+<meta name="claude:search" content="Rotta è un'app personale per trasformare desideri in progetti strutturati: goal, tappe e azioni con scadenze. Mostra una vista Oggi con azioni in ritardo e in arrivo, una roadmap a barre in stile Gantt, promemoria prima delle scadenze e suggerimenti di azioni legate ai luoghi. Interfaccia bianco e nero con accento verde menta, pensata per il telefono; simile a un goal tracker o project manager installabile.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f1f1ef);--mut:light-dark(#5b5b5b,#a5a5a5);--line:light-dark(#e5e5e5,#272727);--card:light-dark(#f5f5f4,#161616);--mint:#b8f5d0;--hot:light-dark(#c9302a,#ff7a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,.brand,.big span{font-family:'Space Grotesk',Inter,system-ui,sans-serif}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:20px 0 8px}
+h2{font-size:20px;line-height:1.2;margin:28px 0 10px}
+a{color:inherit}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{border-bottom:1px solid var(--line)}
+.top div{max-width:1000px;margin:0 auto;padding:12px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.brand{font-weight:700;font-size:22px}
+#date{color:var(--mut);font-size:14px}
+main{max-width:1000px;margin:0 auto;padding:0 16px}
+.mut{color:var(--mut)}.small{font-size:14px}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button.del{color:var(--hot)}
+button.link{border:0;background:none;padding:0 4px;text-decoration:underline;font-weight:600}
+.wide{width:100%;margin:16px 0}
+:focus-visible{outline:3px solid #2f9e6e;outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}.btns.end{justify-content:flex-end}
+.card{display:block;background:var(--card);border-radius:14px;padding:16px;margin:12px 0;text-decoration:none}
+.card h2{margin-top:0}
+.note{background:var(--card);border-radius:10px;padding:8px 12px;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;border-radius:4px}
+</style>
+<header class="top"><div><span class="brand">Rotta</span><span id="date"></span></div></header>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);margin:16px 0 0;border-radius:16px;overflow:hidden}
+.big{background:var(--mint);color:#0b0b0b;padding:22px 20px}
+.big span{font-size:clamp(72px,18vw,112px);line-height:.95;font-weight:700;display:block}
+.big p{margin:8px 0 0;font-size:17px}
+.mini{background:var(--card);padding:14px 18px}
+.gp{display:block;text-decoration:none;padding:6px 0}
+.gp b{font-size:15px;display:flex;gap:8px;align-items:center}
+.gp small{color:var(--mut);font-size:13px}
+@media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr);margin:12px -16px 0;border-radius:0}}
+ul.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.act{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+.chk{width:44px;height:44px;flex:none;border-radius:50%;border:2px solid var(--ink);background:none;padding:0;font-weight:700}
+.done .chk{background:var(--mint);color:#0b0b0b;border-color:var(--mint)}
+.done b{text-decoration:line-through;color:var(--mut)}
+.at{flex:1;text-align:start;background:none;border:0;padding:4px 0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border-radius:6px}
+.at b{font-weight:500}
+.at small{color:var(--mut);font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.due{font-size:13px;color:var(--mut);flex:none;white-space:nowrap}
+.due.late,.late h2{color:var(--hot)}
+.cnt{font-size:14px;color:var(--mut);font-weight:500}
+.near{border:2px solid var(--mint)}
+.fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:4;border-radius:28px;min-height:52px;padding:0 20px;box-shadow:0 4px 16px #0003}
+</style>
+<main id="main"></main>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
+.grid .card{margin:0}
+.gtl{display:flex;gap:8px;align-items:center;font-size:18px}
+.gc small{display:block;color:var(--mut);font-size:13px}
+.ghead p{margin:0 0 12px}
+.back{text-decoration:none;font-size:14px;color:var(--mut);display:inline-block;margin-top:16px;min-height:24px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.kpis div{background:var(--card);border-radius:12px;padding:10px 12px}
+.kpis b{font-family:'Space Grotesk',sans-serif;font-size:24px;display:block;line-height:1.1}
+.kpis small{color:var(--mut);font-size:13px}
+.msg{margin:14px 0}
+.msh{width:100%;display:flex;gap:10px;align-items:center;background:none;border:0;padding:0;text-align:start}
+.msi{width:12px;height:12px;transform:rotate(45deg);background:var(--ink);flex:none}
+.msh .mut{margin-inline-start:auto;font-size:14px}
+.gantt{position:relative;border:1px solid var(--line);border-radius:12px;padding:8px 12px 12px;background:var(--card);overflow:hidden}
+.gm{position:relative;height:24px;font-size:12px;color:var(--mut);border-bottom:1px solid var(--line)}
+.gm span{position:absolute;top:3px;padding-left:4px;border-left:1px solid var(--line);white-space:nowrap}
+.gb{position:relative}
+.gr{padding:8px 0 2px;position:relative}
+.gl{display:block;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gr.a .gl{font-weight:400;font-size:13px;color:var(--mut);padding-left:12px}
+.gt{position:relative;height:18px;margin-top:3px}
+.gbar{position:absolute;top:3px;height:12px;border-radius:6px}
+.gr.a .gbar{height:6px;top:6px;opacity:.5}
+.gr.a .gbar.d{opacity:.2}
+.ms{position:absolute;top:2px;width:13px;height:13px;transform:translateX(-6px) rotate(45deg);background:var(--ink);border:2px solid var(--card)}
+.pt{position:absolute;top:4px;width:10px;height:10px;border-radius:50%;transform:translateX(-5px)}
+.pt.late{box-shadow:0 0 0 2px var(--hot)}
+.now{position:absolute;top:0;bottom:0;width:2px;background:var(--hot);opacity:.7;z-index:1}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.tog{display:flex;gap:10px;align-items:center;min-height:44px}
+.tog input{width:22px;height:22px}
+</style>
+
+<style>
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav a{min-height:58px;display:grid;place-items:center;text-decoration:none;font-size:12px;font-weight:500;color:var(--mut)}
+nav a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--ink);font-weight:600}
+dialog{border:0;padding:0;width:min(560px,100%);max-width:100%;max-height:92vh;margin:auto auto 0;border-radius:16px 16px 0 0;background:var(--bg);color:var(--ink)}
+@media(min-width:700px){dialog{margin:auto;border-radius:16px}}
+dialog::backdrop{background:#0009}
+dialog form{padding:16px 16px 24px;display:grid;gap:12px}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:8px}.sh h2{margin:0}
+label{display:grid;gap:4px;font-size:14px;font-weight:500}
+input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);width:100%}
+fieldset.sw{border:0;padding:0;margin:0;display:flex;gap:10px;flex-wrap:wrap}
+fieldset.sw legend{font-size:14px;font-weight:500;margin-bottom:6px}
+.sw label{display:block}.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw span{display:block;width:40px;height:40px;border-radius:50%;border:3px solid transparent}
+.sw input:checked+span{border-color:var(--ink);box-shadow:inset 0 0 0 3px var(--bg)}
+.sw input:focus-visible+span{outline:3px solid #2f9e6e}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:9;transition:.2s;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px)}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.k4{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:560px){.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sug{border-inline-start:0;margin:10px 0}.sug p{margin:0 0 8px}.sug.hi{background:light-dark(#fdecea,#2a1513)}.sug.ok{opacity:.6}
+.ai{border:2px solid var(--mint);background:var(--bg)}.airep{background:var(--card);border-radius:10px;padding:12px;margin:12px 0}.airep p{margin:0 0 6px;white-space:pre-wrap}
+.miss{color:var(--hot);font-weight:600}
+#toast button{background:none;border:0;color:var(--mint);font-weight:600;min-height:36px;padding:0}
+</style>
+<nav>
+<a href="#oggi" data-v="oggi">Oggi</a>
+<a href="#goals" data-v="goals">Goal</a>
+<a href="#roadmap" data-v="roadmap">Roadmap</a>
+<a href="#copilota" data-v="copilota">Copilota</a>
+<a href="#luoghi" data-v="luoghi">Luoghi</a>
+<a href="#altro" data-v="altro">Altro</a>
+</nav>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const KEY='rotta.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const ISO=/^\d{4}-\d{2}-\d{2}$/;
+const pd=s=>{if(!s||!ISO.test(s))return null;const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>ds(new Date());
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const diff=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
+const MESI=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+const fmt=s=>{const d=pd(s);return d?d.getDate()+' '+MESI[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''):'?'};
+const rel=s=>{const n=diff(s,today());return n===0?'oggi':n===1?'domani':n===-1?'ieri':n<0?`${-n} gg fa`:n<14?`tra ${n} gg`:fmt(s)};
+const COLORS=['#2f9e6e','#2563eb','#d97706','#c026d3','#dc2626','#0891b2'];
+const col=c=>/^#[0-9a-f]{3,8}$/i.test(c||'')?c:'#888888';
+const hrs=a=>+a.hours>0?+a.hours:1;
+const fh=n=>String(Math.round(n*10)/10).replace('.',',')+' h';
+const PIN='<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>';
+
+function seed(){
+  const t=today(),d=n=>addD(t,n),P=[uid(),uid(),uid()];
+  const ms=(title,n)=>({id:uid(),title,date:d(n)});
+  const m1=[ms('10 km senza fermarsi',20),ms('Gara di prova 15 km',70),ms('Mezza maratona',120)];
+  const m2=[ms('Progetto definito',15),ms('Lavori finiti',60),ms('Studio arredato',75)];
+  const m3=[ms('Indice e scaletta',40),ms('Prima bozza',200),ms('Invio agli editori',300)];
+  const a=(title,hours,o)=>({id:uid(),title,hours,done:false,start:'',due:'',milestoneId:'',placeId:'',notes:'',...o});
+  return {sample:true,places:[
+    {id:P[0],name:'Negozio di sport',lat:43.7121,lng:10.4002,r:200},
+    {id:P[1],name:'Brico',lat:43.7052,lng:10.4251,r:250},
+    {id:P[2],name:'Biblioteca',lat:43.7186,lng:10.4031,r:150}],
+  goals:[
+   {id:uid(),title:'Correre una mezza maratona',why:'Ritrovare forma e costanza, e tagliare un traguardo vero.',color:COLORS[0],start:d(-30),target:d(120),milestones:m1,actions:[
+     a('Comprare scarpe da corsa',1,{due:d(-2),placeId:P[0],milestoneId:m1[0].id}),
+     a('Visita medico sportivo',2,{due:d(2),milestoneId:m1[0].id}),
+     a('Uscita lunga 8 km',1,{due:d(0),milestoneId:m1[0].id}),
+     a('Iscrizione alla gara di prova',0.5,{due:d(10),milestoneId:m1[1].id}),
+     a('Piano allenamento settimane 5–8',3,{due:d(25),milestoneId:m1[1].id}),
+     a('Primo test 5 km',1,{due:d(-12),done:true,milestoneId:m1[0].id})]},
+   {id:uid(),title:'Ristrutturare lo studio',why:'Un posto dove lavorare bene e concentrarmi.',color:COLORS[1],start:d(-10),target:d(75),milestones:m2,actions:[
+     a('Misurare la stanza',1,{due:d(-6),done:true,milestoneId:m2[0].id}),
+     a('Scegliere la pittura',1,{due:d(2),placeId:P[1],milestoneId:m2[0].id}),
+     a('Tre preventivi imbianchino',3,{due:d(7),milestoneId:m2[0].id}),
+     a('Ordinare la libreria',1,{due:d(80),placeId:P[1],milestoneId:m2[2].id})]},
+   {id:uid(),title:'Pubblicare un libro di viaggio',why:'Dare forma ai racconti che ho in testa da anni.',color:COLORS[2],start:d(5),target:d(300),milestones:m3,actions:[
+     a('Raccogliere foto e appunti',4,{due:d(12),milestoneId:m3[0].id}),
+     a('Leggere tre libri del genere',12,{due:d(40),placeId:P[2],milestoneId:m3[0].id}),
+     a('Scrivere il primo capitolo',10,{due:d(70),milestoneId:m3[1].id})]}]};
+}
+
+function norm(d){
+  d.goals=(d.goals||[]).map(g=>({milestones:[],actions:[],...g}));
+  d.places=d.places||[];d.notified=d.notified||{};d.dismissed=d.dismissed||{};
+  d.ai=d.ai||{};
+  d.settings=Object.assign({cap:2,hour:'06:00',notif:false,geo:false,near:30},d.settings||{});
+  delete d.settings.lead;
+  return d;
+}
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=norm(S&&S.goals?S:seed());
+{const cut=Date.now()-90*864e5;for(const k in S.notified)if(S.notified[k]<cut)delete S.notified[k];
+ const t=today();for(const k in S.dismissed)if(S.dismissed[k]<addD(t,-30))delete S.dismissed[k]}
+let pos=null,geoErr='',watch=null,P=null;
+const rm={range:'6',acts:false};
+const goalBy=id=>S.goals.find(g=>g.id===id);
+function findA(id){for(const g of S.goals){const a=g.actions.find(x=>x.id===id);if(a)return{a,g}}return null}
+function findM(id){for(const g of S.goals){const m=g.milestones.find(x=>x.id===id);if(m)return{m,g}}return null}
+const byDue=(a,b)=>(a.done-b.done)||((a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:0);
+const prog=g=>{const tot=g.actions.length,done=g.actions.filter(a=>a.done).length;return{tot,done,pct:tot?Math.round(done/tot*100):0}};
+const nextA=g=>g.actions.filter(a=>!a.done).sort(byDue)[0];
+const bar=(p,c)=>`<div class="bar"><i style="width:${p}%;background:${col(c)}"></i></div>`;
+
+/* ---------- pianificazione: all'indietro dalle scadenze, max cap ore/giorno ----------
+   Si parte dalla scadenza più lontana. A parità di scadenza si colloca prima la più corta,
+   così la più lunga viene spinta più indietro (parte prima). Il primo giorno con ore
+   assegnate è il giorno d'inizio = giorno della notifica. */
+function plan(over={}){
+  const cap=Math.max(.5,+S.settings.cap||2),t=today(),used={},res={},L=[];
+  S.goals.forEach(g=>g.actions.forEach(a=>{if(!a.done&&a.due&&ISO.test(over[a.id]||a.due))L.push({a,due:over[a.id]||a.due})}));
+  L.forEach(x=>x.eff=x.due<t?t:x.due);
+  L.sort((x,y)=>x.eff<y.eff?1:x.eff>y.eff?-1:hrs(x.a)-hrs(y.a));
+  for(const x of L){let need=hrs(x.a),d=x.eff,first=null,guard=0;
+    while(need>1e-9&&d>=t&&guard++<4000){const free=cap-(used[d]||0);if(free>1e-9){const q=Math.min(free,need);used[d]=(used[d]||0)+q;need-=q;first=d}d=addD(d,-1)}
+    res[x.a.id]={start:first||t,miss:Math.round(need*10)/10,late:x.due<t}}
+  return {res,used,cap};
+}
+function save(){P=plan();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}mirror()}
+P=plan();
+
+/* ---------- posizione ---------- */
+function dist(a,b){const R=6371e3,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const fd=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+function placeActs(p,all){const t=today(),lim=addD(t,+S.settings.near||0),L=[];
+  S.goals.forEach(g=>g.actions.forEach(a=>{if(a.done||a.placeId!==p.id)return;
+    if(!all&&((a.start&&a.start>t)||(a.due&&a.due>lim)))return;L.push([a,g])}));return L}
+function geoStart(){
+  if(!S.settings.geo||watch!==null)return;
+  if(!navigator.geolocation){geoErr='Posizione non supportata';return}
+  try{watch=navigator.geolocation.watchPosition(p=>{pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()};geoErr='';checkPlaces();if(['oggi','luoghi','altro'].includes(view())&&!dlg.open)render(true)},
+    e=>{geoErr=e.message||'Posizione non disponibile';watch=null;render(true)},{maximumAge:120000,timeout:30000})}
+  catch(e){geoErr='Posizione non disponibile qui'}
+}
+function checkPlaces(){if(!pos)return;const t=today();let ch=false;
+  S.places.forEach(p=>{if(dist(pos,p)>(+p.r||200))return;const L=placeActs(p);const k='p:'+p.id+':'+t;
+    if(L.length&&!S.notified[k]){S.notified[k]=Date.now();ch=true;notify('Sei vicino a '+p.name,L.map(([a])=>a.title).join(' · '),'p'+p.id)}});
+  if(ch)save()}
+function geoCard(){
+  if(!S.settings.geo)return `<div class="card"><b>Suggerimenti per luogo disattivati</b><p class="mut small">Rotta usa la tua posizione solo sul telefono, mentre l'app è aperta, e non la invia a nessuno.</p><button class="pri" data-act="geoOn">Attiva posizione</button></div>`;
+  if(geoErr)return `<div class="card"><b>Posizione non disponibile</b><p class="mut small">${esc(geoErr)}. Nell'anteprima dentro Claude la posizione è bloccata: funziona nell'app installata.</p><button data-act="geoRetry">Riprova</button></div>`;
+  if(!pos)return `<div class="card"><b>In attesa della posizione…</b></div>`;
+  const d=new Date(pos.at);return `<p class="mut small">Posizione aggiornata alle ${pad(d.getHours())}:${pad(d.getMinutes())} (±${Math.round(pos.acc)} m)</p>`;
+}
+function nearCard(){
+  if(!S.places.length)return '';
+  if(!S.settings.geo)return `<p class="note">Vuoi che ti suggerisca cosa fare dove ti trovi? <button class="link" data-act="geoOn">Attiva posizione</button></p>`;
+  if(!pos)return '';
+  const here=S.places.filter(p=>dist(pos,p)<=(+p.r||200)).map(p=>[p,placeActs(p)]).filter(x=>x[1].length);
+  if(here.length)return here.map(([p,L])=>`<section class="card near"><h2>Sei a ${esc(p.name)}</h2><p class="mut small">Già che ci sei:</p><ul class="list">${L.map(([a,g])=>row(a,g)).join('')}</ul></section>`).join('');
+  const c=S.places.map(p=>[p,dist(pos,p),placeActs(p).length]).filter(x=>x[2]&&x[1]<10000).sort((a,b)=>a[1]-b[1])[0];
+  return c?`<p class="note">${PIN} Il luogo più vicino con azioni aperte: <b>${esc(c[0].name)}</b>, a ${fd(c[1])} (${c[2]})</p>`:'';
+}
+
+/* ---------- notifiche ---------- */
+const hm=()=>{const[h,m]=String(S.settings.hour||'06:00').split(':').map(Number);return (h||0)*60+(m||0)};
+async function notify(title,body,tag){
+  try{const r=await navigator.serviceWorker?.getRegistration();if(r&&Notification.permission==='granted'){await r.showNotification(title,{body,tag,icon:'icon-192.png'});return true}}catch(e){}
+  try{if(Notification.permission==='granted'){new Notification(title,{body,tag});return true}}catch(e){}
+  return false}
+function notifItems(){
+  const t=today(),out=[];
+  for(let i=0;i<60;i++){const d=addD(t,i);const n=S.goals.flatMap(g=>g.actions).filter(a=>!a.done&&a.due&&P.res[a.id]&&(P.res[a.id].start===d||a.due===d)).length;
+    const body=i===0?morningLine():`${n} ${n===1?'azione':'azioni'} in programma oggi. Apri il Copilota.`;
+    out.push({k:'report:'+d,d,tag:'report',t:'Rotta · report del mattino',b:body})}
+  S.goals.forEach(g=>g.actions.forEach(a=>{if(a.done||!a.due||!P.res[a.id])return;const r=P.res[a.id];
+    if(r.late){out.push({k:a.id+':late:'+t,d:t,tag:a.id,t:'In ritardo: '+a.title,b:g.title+' · scadeva '+fmt(a.due)});return}
+    if(r.miss>0)out.push({k:a.id+':over:'+t,d:t,tag:a.id,t:'Sovraccarico: '+a.title,b:`Mancano ${fh(r.miss)} per arrivare alla scadenza del ${fmt(a.due)}`});
+    if(r.start<a.due)out.push({k:a.id+':start:'+r.start,d:r.start,tag:a.id,t:'Da iniziare oggi: '+a.title,b:`${g.title} · ${fh(hrs(a))} · scadenza ${fmt(a.due)}`});
+    out.push({k:a.id+':due:'+a.due,d:a.due,tag:a.id,t:'Scade oggi: '+a.title,b:`${g.title} · ${fh(hrs(a))}`})}));
+  return out}
+async function sentGet(){try{const c=await caches.open('rotta-data');const r=await c.match('sent.json');return r?await r.json():{}}catch(e){return {}}}
+async function sentPut(o){try{const c=await caches.open('rotta-data');await c.put('sent.json',new Response(JSON.stringify(o)))}catch(e){}}
+let checking=false;
+async function checkNotif(){
+  if(!S.settings.notif||checking)return;checking=true;
+  try{const now=new Date(),t=today();if(now.getHours()*60+now.getMinutes()<hm())return;
+    const sent=Object.assign(await sentGet(),S.notified),lo=addD(t,-2);let ch=false;
+    for(const it of notifItems())if(it.d<=t&&it.d>=lo&&!sent[it.k]){sent[it.k]=Date.now();ch=true;await notify(it.t,it.b,it.tag)}
+    if(ch){S.notified=sent;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}sentPut(sent)}}
+  finally{checking=false}}
+function mirror(){try{if(!('caches' in self))return;const t=today(),hi=addD(t,60);
+  const items=notifItems().filter(i=>i.d>=addD(t,-2)&&i.d<=hi);
+  caches.open('rotta-data').then(c=>c.put('due.json',new Response(JSON.stringify({on:S.settings.notif,hm:hm(),items}),{headers:{'content-type':'application/json'}}))).catch(()=>{})}catch(e){}}
+async function regSync(){try{const r=await navigator.serviceWorker?.getRegistration();if(r&&r.periodicSync){await r.periodicSync.register('rotta-check',{minInterval:3*3600e3})}}catch(e){}}
+async function notifOn(){
+  if(!('Notification' in self)){toast('Notifiche non supportate qui');return}
+  let p='denied';try{p=await Notification.requestPermission()}catch(e){}
+  if(p==='granted'){S.settings.notif=true;save();regSync();checkNotif();toast('Promemoria attivi')}
+  else toast('Notifiche non disponibili qui: funzionano nell\'app installata');
+  render(true)}
+
+/* ---------- Copilota locale: report del mattino e proposte ---------- */
+function fitDue(a,from){for(let s=0;s<=180;s++){const d=addD(from,s);if(plan({[a.id]:d}).res[a.id].miss===0)return d}return null}
+function copilot(){
+  const t=today(),out=[];
+  S.goals.forEach(g=>{
+    const open=g.actions.filter(a=>!a.done);
+    g.actions.forEach(a=>{if(a.done||!a.due||!P.res[a.id])return;const r=P.res[a.id];
+      if(r.late){const d=fitDue(a,t);out.push({k:'late:'+a.id+':'+a.due,lvl:'hi',text:`«${a.title}» è scaduta ${rel(a.due)}.`+(d?` Una scadenza realistica, con il carico attuale, è il ${fmt(d)}.`:''),ops:d?[{op:'setDue',id:a.id,date:d}]:null,go:'a:'+a.id})}
+      else if(r.miss>0){const d=fitDue(a,addD(a.due,1));out.push({k:'over:'+a.id+':'+a.due,lvl:'hi',text:`«${a.title}» non ci sta: mancano ${fh(r.miss)} prima della scadenza del ${fmt(a.due)}.`+(d?` Spostandola al ${fmt(d)} rientra nelle ${fh(P.cap)} al giorno.`:''),ops:d?[{op:'setDue',id:a.id,date:d}]:null,go:'a:'+a.id})}});
+    if(!open.length&&g.target&&g.target>=t)out.push({k:'noact:'+g.id,lvl:'mid',text:`«${g.title}» non ha azioni aperte. Qual è il prossimo passo concreto?`,go:'na:'+g.id});
+    const late=open.filter(a=>a.due&&g.target&&a.due>g.target).map(a=>a.due).sort().pop();
+    if(late)out.push({k:'tgt:'+g.id+':'+late,lvl:'mid',text:`Alcune azioni di «${g.title}» scadono dopo il traguardo (${fmt(g.target)}). Sposta il traguardo al ${fmt(late)} oppure anticipa le azioni.`,ops:[{op:'setTarget',goalId:g.id,date:late}],go:'g:'+g.id});
+    g.milestones.forEach(m=>{const L=g.actions.filter(a=>a.milestoneId===m.id),lo=L.filter(a=>!a.done);
+      if(!L.length&&m.date&&m.date>=t)out.push({k:'msempty:'+m.id,lvl:'info',text:`La tappa «${m.title}» (${fmt(m.date)}) non ha azioni: aggiungi le azioni che servono per raggiungerla.`,go:'g:'+g.id});
+      const mx=lo.map(a=>a.due).filter(Boolean).sort().pop();
+      if(m.date&&mx&&mx>m.date)out.push({k:'msdate:'+m.id+':'+mx,lvl:'mid',text:`La tappa «${m.title}» è fissata al ${fmt(m.date)}, ma ha azioni che scadono fino al ${fmt(mx)}. Allinea la data della tappa.`,ops:[{op:'moveMilestone',id:m.id,date:mx}],go:'g:'+g.id});
+      else if(m.date&&m.date<t&&lo.length)out.push({k:'mspast:'+m.id,lvl:'mid',text:`La tappa «${m.title}» era prevista ${rel(m.date)} ma ha ancora ${lo.length} ${lo.length===1?'azione aperta':'azioni aperte'}.`,ops:[{op:'moveMilestone',id:m.id,date:addD(t,7)}],go:'g:'+g.id})});
+    if(g.start&&g.target&&g.start<t&&g.target>t&&g.actions.length){const tot=g.actions.reduce((s,a)=>s+hrs(a),0),dn=g.actions.filter(a=>a.done).reduce((s,a)=>s+hrs(a),0);
+      const el=diff(t,g.start)/Math.max(1,diff(g.target,g.start)),pr=dn/tot;
+      if(el-pr>.25)out.push({k:'behind:'+g.id+':'+t.slice(0,7),lvl:'mid',text:`«${g.title}»: è passato il ${Math.round(el*100)}% del tempo ma hai completato ${pr===0?'nessuna parte':'solo il '+Math.round(pr*100)+'%'} del lavoro. Valuta di ridurre il perimetro o spostare il traguardo.`,go:'g:'+g.id})}
+  });
+  const noh=S.goals.flatMap(g=>g.actions.filter(a=>!a.done&&!(+a.hours>0)));
+  if(noh.length)out.push({k:'noh:'+noh.length,lvl:'info',text:`${noh.length} ${noh.length===1?'azione non ha':'azioni non hanno'} una durata stimata (le conto 1 h). Una stima più precisa rende i promemoria più affidabili.`,go:'a:'+noh[0].id});
+  const ord={hi:0,mid:1,info:2};
+  return out.filter(s=>!S.dismissed[s.k]).sort((a,b)=>ord[a.lvl]-ord[b.lvl]);
+}
+function stats(){const t=today();let w=0;for(let i=0;i<7;i++)w+=P.used[addD(t,i)]||0;
+  const L=S.goals.flatMap(g=>g.actions.filter(a=>!a.done&&a.due&&P.res[a.id]));
+  return {startToday:L.filter(a=>P.res[a.id].start===t||a.due===t).length,late:L.filter(a=>P.res[a.id].late).length,over:L.filter(a=>!P.res[a.id].late&&P.res[a.id].miss>0).length,todayH:P.used[t]||0,weekH:w}}
+function morningLine(){const s=stats(),n=copilot().length;
+  return `${s.startToday} ${s.startToday===1?'azione':'azioni'} oggi (${fh(s.todayH)} su ${fh(P.cap)})`+(s.late?` · ${s.late} in ritardo`:'')+(s.over?` · ${s.over} in sovraccarico`:'')+(n?` · ${n} ${n===1?'suggerimento':'suggerimenti'}`:'')}
+
+function descOp(o){const f=o.id?findA(o.id):null,g=goalBy(o.goalId),m=o.id?findM(o.id):null;
+  switch(o.op){
+  case'setDue':return `scadenza di «${f?.a.title||'?'}» → ${fmt(o.date)}`;
+  case'setHours':return `durata di «${f?.a.title||'?'}» → ${fh(+o.hours||0)}`;
+  case'setMilestone':return `«${f?.a.title||'?'}» → tappa «${findM(o.milestoneId)?.m.title||'nessuna'}»`;
+  case'addAction':return `nuova azione «${o.title}» in «${g?.title||'?'}»${o.due?' entro il '+fmt(o.due):''}`;
+  case'addMilestone':return `nuova tappa «${o.title}»${o.date?' il '+fmt(o.date):''}`;
+  case'moveMilestone':return `tappa «${m?.m.title||'?'}» → ${fmt(o.date)}`;
+  case'setTarget':return `traguardo di «${g?.title||'?'}» → ${fmt(o.date)}`;
+  default:return 'operazione non riconosciuta'}}
+function applyOps(ops){let n=0;
+  for(const o of ops||[]){if(!o||typeof o!=='object')continue;const f=o.id?findA(o.id):null,g=goalBy(o.goalId);
+    switch(o.op){
+    case'setDue':if(f&&ISO.test(o.date)){f.a.due=o.date;n++}break;
+    case'setHours':if(f&&+o.hours>0&&+o.hours<1000){f.a.hours=+o.hours;n++}break;
+    case'setMilestone':if(f&&(!o.milestoneId||f.g.milestones.some(m=>m.id===o.milestoneId))){f.a.milestoneId=o.milestoneId||'';n++}break;
+    case'addAction':if(g&&o.title){g.actions.push({id:uid(),title:String(o.title).slice(0,200),done:false,start:'',due:ISO.test(o.due)?o.due:'',hours:+o.hours>0?+o.hours:1,milestoneId:g.milestones.some(m=>m.id===o.milestoneId)?o.milestoneId:'',placeId:'',notes:''});n++}break;
+    case'addMilestone':if(g&&o.title){g.milestones.push({id:uid(),title:String(o.title).slice(0,200),date:ISO.test(o.date)?o.date:''});n++}break;
+    case'moveMilestone':{const m=findM(o.id);if(m&&ISO.test(o.date)){m.m.date=o.date;n++}break}
+    case'setTarget':if(g&&ISO.test(o.date)){g.target=o.date;n++}break}}
+  return n}
+function applyProp(ops,after){const snap=JSON.stringify(S);const n=applyOps(ops);
+  if(!n){toast('Nessuna modifica applicabile');return}
+  after&&after();save();render(true);toast(n===1?'Modifica applicata':n+' modifiche applicate',()=>{S=norm(JSON.parse(snap));save();render(true)})}
+
+/* ---------- Assistente Claude ---------- */
+let sampleFn=null,aiBusy=false,aiMsg='',aiPendingQ='';
+function buildPrompt(req){
+  const data=S.goals.map(g=>({id:g.id,goal:g.title,perche:g.why||'',inizio:g.start||null,traguardo:g.target||null,
+    tappe:g.milestones.map(m=>({id:m.id,titolo:m.title,data:m.date||null})),
+    azioni:g.actions.map(a=>({id:a.id,titolo:a.title,ore:hrs(a),scadenza:a.due||null,fatta:!!a.done,tappa:a.milestoneId||null,inizio_calcolato:P.res[a.id]?.start||null,ore_mancanti:P.res[a.id]?.miss||0}))}));
+  return `Sei il Copilota di Rotta, l'assistente personale di project management dell'utente: lo aiuti a trasformare desideri in progetti e a realizzarli in tempo. Rispondi in italiano, in modo diretto e concreto.
+Oggi è ${today()}. L'utente dedica al massimo ${P.cap} ore al giorno a queste azioni. Rotta pianifica all'indietro dalle scadenze rispettando questo limite: "inizio_calcolato" è il giorno in cui l'azione deve partire; "ore_mancanti" > 0 vuol dire che l'azione non ci sta prima della scadenza.
+${req?`RICHIESTA DELL'UTENTE: ${req}\nRispondi alla richiesta e, se serve, traducila in modifiche concrete alla roadmap.`:`COMPITO: report del mattino. In al massimo 5 frasi: com'è la situazione, rischi, priorità di oggi. Poi fino a 5 proposte concrete di miglioramento: scadenze realistiche, azioni mancanti per far avanzare i goal, tappe intermedie, durate da rivedere.`}
+Ogni proposta ha un testo breve e le operazioni che la applicano. Usa solo id presenti nei dati e date AAAA-MM-GG. Operazioni ammesse:
+{"op":"setDue","id":"ID_AZIONE","date":"AAAA-MM-GG"}
+{"op":"setHours","id":"ID_AZIONE","hours":2}
+{"op":"setMilestone","id":"ID_AZIONE","milestoneId":"ID_TAPPA"}
+{"op":"addAction","goalId":"ID_GOAL","title":"...","due":"AAAA-MM-GG","hours":1,"milestoneId":"ID_TAPPA facoltativo"}
+{"op":"addMilestone","goalId":"ID_GOAL","title":"...","date":"AAAA-MM-GG"}
+{"op":"moveMilestone","id":"ID_TAPPA","date":"AAAA-MM-GG"}
+{"op":"setTarget","goalId":"ID_GOAL","date":"AAAA-MM-GG"}
+Rispondi SOLO con JSON valido, senza altro testo, in questo formato:
+{"report":"...","proposals":[{"text":"...","ops":[...]}]}
+
+DATI:
+${JSON.stringify(data)}`}
+function ingest(r,q){
+  if(!r||typeof r!=='object')throw new Error('bad');
+  S.ai={date:today(),q:q||'',report:String(r.report||'').slice(0,3000),auto:true,
+    proposals:(Array.isArray(r.proposals)?r.proposals:[]).filter(p=>p&&p.text).slice(0,8).map(p=>({id:uid(),text:String(p.text).slice(0,600),ops:Array.isArray(p.ops)?p.ops.slice(0,20):[],done:false}))};
+  aiMsg='';save()}
+async function aiRun(q){
+  if(!sampleFn||aiBusy)return;aiBusy=true;aiMsg=q?'Il Copilota sta preparando la risposta…':'Il Copilota sta analizzando i progetti…';render(true);
+  try{const r=await sampleFn.json(buildPrompt(q),{modelTier:'default'});ingest(r,q);const el=$('#aiq');if(el)el.value=''}
+  catch(e){aiMsg=e?.code==='rate_limited'?'Troppe richieste: riprova tra poco.':e?.code==='not_granted'?'L\'accesso a Claude non è stato concesso.':'Analisi non riuscita, riprova.';if(e?.code==='not_granted')sampleFn=null}
+  aiBusy=false;render(true)}
+function propCard(p,src){
+  const valid=(p.ops||[]).length>0;
+  return `<div class="card sug ${p.lvl||''}${p.done?' ok':''}"><p>${esc(p.text)}</p>${valid?`<p class="mut small">${p.ops.map(o=>esc(descOp(o))).join(' · ')}</p>`:''}
+  <div class="btns">${valid&&!p.done?`<button class="pri" data-act="apply" data-src="${src}" data-id="${esc(p.k||p.id)}">Applica</button>`:''}${p.done?'<span class="mut small">Applicata</span>':''}${p.go?`<button data-act="go" data-v="${esc(p.go)}">Apri</button>`:''}${src==='loc'?`<button data-act="dismiss" data-id="${esc(p.k)}">Ignora</button>`:''}</div></div>`}
+function aiSection(){
+  const a=S.ai||{};
+  let h=`<section class="card ai"><h2>Assistente Claude</h2>`;
+  h+=sampleFn?`<p class="mut small">Legge tutti i progetti, propone miglioramenti e applica le modifiche che approvi.</p><button class="pri" data-act="aiRun"${aiBusy?' disabled':''}>${a.date===today()&&!a.q?'Rifai l\'analisi di oggi':'Analisi di oggi con Claude'}</button>`
+    :`<p class="mut small">Dall'app installata l'assistente passa da una chat con Claude: copia la richiesta, incollala in Claude e incolla qui la risposta. Le modifiche proposte si applicano con un tocco.</p>`;
+  h+=`<label style="margin-top:12px">Chiedi un consiglio o una modifica alla roadmap<textarea id="aiq" rows="2" placeholder="Es. sposta di due settimane lo studio, oppure dividi la mezza maratona in tappe mensili"></textarea></label>`;
+  h+=sampleFn?`<button data-act="aiAsk"${aiBusy?' disabled':''}>Invia al Copilota</button>`
+    :`<div class="btns"><button class="pri" data-act="aiCopy">Copia richiesta per Claude</button></div><label style="margin-top:12px">Risposta di Claude<textarea id="aia" rows="3" placeholder="Incolla qui la risposta completa"></textarea></label><button data-act="aiPaste">Leggi la risposta</button>`;
+  if(aiMsg)h+=`<p class="mut">${esc(aiMsg)}</p>`;
+  if(a.report||(a.proposals||[]).length)h+=`<div class="airep"><p class="mut small">${a.q?'Risposta a «'+esc(a.q)+'»':'Analisi del mattino'} · ${fmt(a.date)}</p><p>${esc(a.report)}</p></div>${(a.proposals||[]).map(p=>propCard(p,'ai')).join('')}`;
+  return h+'</section>'}
+
+/* ---------- viste ---------- */
+function row(a,g){const t=today(),late=!a.done&&a.due&&a.due<t,pl=a.placeId&&S.places.find(p=>p.id===a.placeId),r=!a.done&&P.res[a.id];
+  const st=r&&!r.late&&r.start>t&&r.start<a.due?` · inizia ${rel(r.start)}`:'';
+  return `<li class="act${a.done?' done':''}"><button class="chk" data-act="toggle" data-id="${esc(a.id)}" aria-label="${a.done?'Segna da fare':'Segna come fatta'}">${a.done?'✓':''}</button><button class="at" data-act="editAction" data-id="${esc(a.id)}"><b>${esc(a.title)}</b><small><i class="dot" style="background:${col(g.color)}"></i>${esc(g.title)} · ${fh(hrs(a))}${st}${pl?` · ${PIN} ${esc(pl.name)}`:''}${r&&r.miss>0&&!r.late?` · <span class="miss">mancano ${fh(r.miss)}</span>`:''}</small></button>${a.due?`<span class="due${late?' late':''}">${rel(a.due)}</span>`:''}</li>`}
+const block=(t,L,c,sub)=>L.length?`<section class="${c||''}"><h2>${t} <span class="cnt">${L.length}</span></h2>${sub?`<p class="mut small">${sub}</p>`:''}<ul class="list">${L.map(([a,g])=>row(a,g)).join('')}</ul></section>`:'';
+const note=()=>S.sample?`<p class="note">Questi sono dati di esempio. <button class="link" data-act="clearSample">Inizia con i tuoi goal</button></p>`:'';
+
+function vToday(){
+  const t=today(),w=addD(t,7),m=addD(t,30),L=[];
+  S.goals.forEach(g=>g.actions.forEach(a=>{if(!a.done&&a.due)L.push([a,g])}));
+  L.sort((x,y)=>x[0].due<y[0].due?-1:x[0].due>y[0].due?1:0);
+  const st=a=>P.res[a.id]?.start||a.due;
+  const late=L.filter(([a])=>a.due<t),now=L.filter(([a])=>a.due===t),go=L.filter(([a])=>a.due>t&&st(a)<=t),
+    week=L.filter(([a])=>a.due>t&&st(a)>t&&a.due<=w),later=L.filter(([a])=>a.due>w&&st(a)>t&&a.due<=m);
+  const n=late.length+now.length+go.length,s=stats(),cs=copilot();
+  const gs=[...S.goals].sort((a,b)=>(a.target||'9')<(b.target||'9')?-1:1);
+  return `<section class="hero"><div class="big"><span>${n}</span><p>${n===1?'azione':'azioni'} per oggi${late.length?`, di cui <b>${late.length} in ritardo</b>`:''}</p><p class="small">${fh(s.todayH)} pianificate su ${fh(P.cap)} · ${fh(s.weekH)} nei prossimi 7 giorni</p></div>
+  <div class="mini">${gs.map(g=>{const p=prog(g);return `<a class="gp" href="#g-${esc(g.id)}"><b><i class="dot" style="background:${col(g.color)}"></i>${esc(g.title)}</b>${bar(p.pct,g.color)}<small>${p.pct}% · traguardo ${g.target?rel(g.target):'—'}</small></a>`}).join('')||'<p>Nessun goal ancora.</p><button class="pri" data-act="newGoal">Crea il primo goal</button>'}</div></section>
+  ${note()}${cs.length?`<p class="note">Il Copilota ha ${cs.length} ${cs.length===1?'suggerimento':'suggerimenti'} per te. <a href="#copilota"><b>Apri il report</b></a></p>`:''}${nearCard()}
+  ${block('In ritardo',late,'late')}${block('Scadono oggi',now)}${block('Da iniziare entro oggi',go,'','Con il tuo limite di ore al giorno, queste vanno avviate ora per arrivare in tempo.')}${block('Prossimi 7 giorni',week)}${block('Entro 30 giorni',later)}
+  ${L.length?'':'<p class="mut">Niente in scadenza. Aggiungi un\'azione per far avanzare un goal.</p>'}
+  <button class="pri fab" data-act="newAction">+ Azione</button>`}
+
+function vCopilot(){
+  const s=stats(),cs=copilot(),d=new Date();
+  return `<h1>Copilota</h1><p class="mut">Report del mattino · ${d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})}. Ogni giorno alle ${esc(S.settings.hour)} ricevi il riepilogo${S.settings.notif?'':' (attiva i promemoria in Altro)'}.</p>
+  <div class="kpis k4"><div><b>${s.startToday}</b><small>azioni oggi</small></div><div><b>${fh(s.todayH)}</b><small>su ${fh(P.cap)} oggi</small></div><div><b>${fh(s.weekH)}</b><small>su ${fh(P.cap*7)} in 7 giorni</small></div><div><b${s.late+s.over?' class="miss"':''}>${s.late+s.over}</b><small>ritardi e sovraccarichi</small></div></div>
+  <h2>Suggerimenti <span class="cnt">${cs.length}</span></h2>
+  ${cs.map(p=>propCard(p,'loc')).join('')||'<p class="mut">Tutto in rotta: nessun problema nei tuoi progetti.</p>'}
+  ${aiSection()}`}
+
+function vGoals(){
+  const gs=[...S.goals].sort((a,b)=>(a.target||'9')<(b.target||'9')?-1:1);
+  return `<h1>I tuoi goal</h1><p class="mut">Dal desiderio al progetto: per ogni goal il perché, le tappe e le azioni con le date.</p>${note()}
+  <div class="grid">${gs.map(g=>{const p=prog(g),nx=nextA(g);return `<a class="card gc" href="#g-${esc(g.id)}"><span class="gtl"><i class="dot" style="background:${col(g.color)}"></i><b>${esc(g.title)}</b></span>${g.why?`<span class="mut small">${esc(g.why)}</span>`:''}${bar(p.pct,g.color)}<small>${p.done}/${p.tot} azioni · ${g.milestones.length} tappe · traguardo ${g.target?fmt(g.target):'—'}</small>${nx?`<small>Prossima: ${esc(nx.title)}${nx.due?' · '+rel(nx.due):''}</small>`:''}</a>`}).join('')}</div>
+  <button class="pri wide" data-act="newGoal">+ Nuovo goal</button>`}
+
+const aStart=a=>a.start||(P.res[a.id]&&!a.done?P.res[a.id].start:'');
+function span(g){const t=today();const all=[g.start,g.target,...g.milestones.map(m=>m.date),...g.actions.flatMap(a=>[aStart(a),a.due])].filter(x=>ISO.test(x||'')).sort();
+  return [addD(all[0]||t,-3),addD(all[all.length-1]||addD(t,60),3)]}
+
+function vGoal(id){
+  const g=goalBy(id);if(!g)return `<a class="back" href="#goals">← Goal</a><h1>Goal non trovato</h1>`;
+  const p=prog(g),ms=[...g.milestones].sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:1);
+  const grp=L=>`<ul class="list">${[...L].sort(byDue).map(a=>row(a,g)).join('')}</ul>`;
+  const free=g.actions.filter(a=>!ms.some(m=>m.id===a.milestoneId));
+  const [from,to]=span(g),tl=g.target&&rel(g.target)!==fmt(g.target)?' · '+fmt(g.target):'';
+  return `<a class="back" href="#goals">← Tutti i goal</a>
+  <section class="ghead"><h1><i class="dot" style="background:${col(g.color)};width:14px;height:14px;vertical-align:middle"></i> ${esc(g.title)}</h1>${g.why?`<p class="mut">${esc(g.why)}</p>`:''}
+  <div class="kpis"><div><b>${p.pct}%</b><small>completato</small></div><div><b>${p.done}/${p.tot}</b><small>azioni fatte</small></div><div><b>${g.target?rel(g.target):'—'}</b><small>traguardo${tl}</small></div></div>
+  <div class="btns"><button class="pri" data-act="newAction" data-id="${esc(g.id)}">+ Azione</button><button data-act="newMs" data-id="${esc(g.id)}">+ Tappa</button><button data-act="editGoal" data-id="${esc(g.id)}">Modifica goal</button></div></section>
+  <h2>Roadmap</h2>${gantt([g],true,from,to)}
+  <h2>Tappe e azioni</h2>
+  ${ms.map(m=>{const L=g.actions.filter(a=>a.milestoneId===m.id);const d=L.length&&L.every(a=>a.done);return `<div class="msg"><button class="msh" data-act="editMs" data-g="${esc(g.id)}" data-id="${esc(m.id)}"><i class="msi"${d?' style="background:#2f9e6e"':''}></i><b>${esc(m.title)}</b><span class="mut">${m.date?fmt(m.date):''}</span></button>${L.length?grp(L):'<p class="mut small">Nessuna azione per questa tappa.</p>'}</div>`}).join('')||'<p class="mut small">Nessuna tappa: aggiungine una per dividere il goal in traguardi intermedi.</p>'}
+  ${free.length?`<div class="msg"><b>Senza tappa</b>${grp(free)}</div>`:''}`}
+
+function gantt(gs,acts,from,to){
+  const sp=Math.max(1,diff(to,from)),X=s=>Math.max(0,Math.min(100,diff(s,from)/sp*100)),t=today();
+  const W=Math.max(200,($('#main')?.clientWidth||360)-26),ml=[];
+  let m=pd(from);m=new Date(m.getFullYear(),m.getMonth()+1,1);
+  while(ds(m)<=to){ml.push(ds(m));m=new Date(m.getFullYear(),m.getMonth()+1,1)}
+  const step=Math.max(1,Math.ceil(ml.length*46/W));
+  const head=ml.filter((_,i)=>i%step===0).map(s=>{const d=pd(s);return `<span style="left:${X(s)}%">${d.getMonth()===0?d.getFullYear():MESI[d.getMonth()]}</span>`}).join('');
+  const rows=gs.map(g=>{const s=ISO.test(g.start||'')?g.start:from,e=ISO.test(g.target||'')?g.target:to,c=col(g.color);
+    let h=`<div class="gr"><a class="gl" href="#g-${esc(g.id)}">${esc(g.title)}</a><div class="gt">${e>=from&&s<=to?`<span class="gbar" style="left:${X(s)}%;width:${Math.max(1,X(e)-X(s))}%;background:${c}"></span>`:''}${g.milestones.filter(x=>ISO.test(x.date||'')&&x.date>=from&&x.date<=to).map(x=>`<i class="ms" style="left:${X(x.date)}%" title="${esc(x.title)} · ${fmt(x.date)}"></i>`).join('')}</div></div>`;
+    if(acts)h+=[...g.actions].filter(a=>ISO.test(a.due||'')&&a.due>=from&&(aStart(a)||a.due)<=to).sort(byDue).map(a=>{const late=!a.done&&a.due<t,st=aStart(a);
+      return `<div class="gr a"><span class="gl">${a.done?'✓ ':''}${esc(a.title)}</span><div class="gt">${st&&st<a.due?`<span class="gbar${a.done?' d':''}" style="left:${X(st)}%;width:${Math.max(1,X(a.due)-X(st))}%;background:${c}"></span>`:''}<i class="pt${late?' late':''}" style="left:${X(a.due)}%;background:${a.done?'var(--mut)':c}" title="${esc(a.title)} · ${fmt(a.due)}"></i></div></div>`}).join('');
+    return h}).join('');
+  return `<div class="gantt"><div class="gm">${head}</div><div class="gb">${t>=from&&t<=to?`<i class="now" style="left:${X(t)}%"></i>`:''}${rows||'<p class="mut">Niente in questo periodo.</p>'}</div></div>`}
+
+function vRoad(){
+  const t=today();let from,to;
+  if(rm.range==='all'){const all=S.goals.flatMap(g=>[g.start,g.target,...g.milestones.map(m=>m.date),...g.actions.map(a=>a.due)]).filter(x=>ISO.test(x||'')).sort();from=addD(all[0]||t,-7);to=addD(all[all.length-1]||addD(t,90),7)}
+  else{from=addD(t,-14);to=addD(t,Math.round(+rm.range*30.4))}
+  return `<h1>Roadmap</h1><p class="mut">Tutti i goal sulla stessa linea del tempo.</p>
+  <div class="seg">${[['3','3 mesi'],['6','6 mesi'],['12','12 mesi'],['all','Tutto']].map(([v,l])=>`<button data-act="range" data-v="${v}" class="${rm.range===v?'on':''}">${l}</button>`).join('')}</div>
+  <label class="tog"><input type="checkbox" id="rmacts"${rm.acts?' checked':''}> Mostra le azioni</label>
+  ${gantt([...S.goals].sort((a,b)=>(a.start||'')<(b.start||'')?-1:1),rm.acts,from,to)}
+  <p class="mut small">Barra spessa: durata del goal · rombo: tappa · barra sottile: periodo di lavoro pianificato · punto: scadenza (cerchiato in rosso se in ritardo) · linea rossa: oggi.</p>`}
+
+function vPlaces(){
+  return `<h1>Luoghi</h1><p class="mut">Collega le azioni a un luogo: quando ci sei vicino, Rotta te le suggerisce.</p>${geoCard()}
+  <ul class="list">${S.places.map(p=>{const n=placeActs(p,true).length,d=pos?dist(pos,p):null;return `<li class="act"><button class="at" data-act="editPlace" data-id="${esc(p.id)}"><b>${PIN} ${esc(p.name)}</b><small>${n} ${n===1?'azione aperta':'azioni aperte'} · raggio ${esc(p.r)} m${d!=null?' · a '+fd(d):''}</small></button></li>`}).join('')}</ul>
+  ${S.places.length?'':'<p class="mut">Nessun luogo salvato.</p>'}
+  <button class="pri wide" data-act="newPlace">+ Nuovo luogo</button>`}
+
+function vMore(){
+  const perm=('Notification' in self)?Notification.permission:'unsupported',on=S.settings.notif&&perm==='granted';
+  return `<h1>Altro</h1>
+  <section class="card"><h2>Promemoria</h2><p>Stato: <b>${on?'attivi':'disattivati'}</b>${perm==='denied'?' (il browser li blocca)':''}</p>
+  <label>Ora delle notifiche<input id="hour" type="time" value="${esc(S.settings.hour)}"></label>
+  <label>Ore al giorno per le azioni<input id="cap" type="number" min="0.5" step="0.5" value="${esc(S.settings.cap)}"></label>
+  <p class="mut small">Ogni azione viene pianificata all'indietro dalla scadenza, senza superare queste ore al giorno; a parità di scadenza parte prima la più lunga. Ricevi un avviso il giorno in cui devi iniziarla, un richiamo il giorno della scadenza se è ancora aperta e un avviso subito se non ci sta più. Ogni mattina arriva anche il report del Copilota.</p>
+  <div class="btns"><button class="pri" data-act="notifOn">${on?'Promemoria attivi':'Attiva promemoria'}</button>${S.settings.notif?'<button data-act="notifOff">Disattiva</button>':''}<button data-act="notifTest">Prova</button></div></section>
+  <section class="card"><h2>Suggerimenti per luogo</h2>
+  <label>Suggerisci le azioni in scadenza entro (giorni)<input id="near" type="number" min="0" value="${esc(S.settings.near)}"></label>
+  <p class="mut small">Le azioni senza scadenza vengono sempre suggerite; quelle con data di inizio futura no.</p>${geoCard()}</section>
+  <section class="card"><h2>Backup</h2><p class="mut small">I dati restano solo su questo dispositivo. Fai un backup ogni tanto.</p>
+  <div class="btns"><button data-act="copyBk">Copia backup</button><button data-act="dlBk">Scarica file</button></div>
+  <label style="margin-top:12px">Ripristina da backup<textarea id="imp" rows="3" placeholder="Incolla qui il testo del backup"></textarea></label>
+  <label>Oppure scegli il file<input type="file" id="impf" accept=".json,application/json"></label>
+  <button data-act="restore">Ripristina</button></section>
+  <section class="card"><h2>Installa sul telefono</h2><p class="small">Apri Rotta in Chrome, menu ⋮ → <b>Installa app</b> (o Aggiungi a schermata Home). Da installata funziona offline e può inviarti i promemoria.</p></section>
+  <section class="card"><h2>Dati</h2><div class="btns">${S.sample?'<button data-act="clearSample">Elimina dati di esempio</button>':''}<button class="del" data-act="reset">Ricomincia da zero</button></div></section>`}
+
+const view=()=>{const h=location.hash.slice(1)||'oggi';return h.startsWith('g-')?'goal':h};
+function render(keep){
+  const h=location.hash.slice(1)||'oggi',v=view(),y=scrollY;
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(v==='goal'?'goals':v)));
+  const f={oggi:vToday,goals:vGoals,goal:()=>vGoal(h.slice(2)),roadmap:vRoad,copilota:vCopilot,luoghi:vPlaces,altro:vMore}[v]||vToday;
+  const q=$('#aiq')?.value;
+  $('#main').innerHTML=f();if(q&&$('#aiq'))$('#aiq').value=q;scrollTo(0,keep?y:0);
+  if(v==='copilota'&&sampleFn&&S.ai.auto&&S.ai.date!==today()&&!aiBusy&&!aiMsg)aiRun('')}
+
+/* ---------- editor ---------- */
+const dlg=$('#sheet');
+function fld(f){const id='f-'+f.id,l=esc(f.label)+(f.req?' *':'');
+  if(f.type==='textarea')return `<label>${l}<textarea id="${id}" rows="3">${esc(f.value)}</textarea></label>`;
+  if(f.type==='select')return `<label>${l}<select id="${id}">${f.options.map(([v,t])=>`<option value="${esc(v)}"${v===(f.value||'')?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+  if(f.type==='color')return `<fieldset class="sw"><legend>${l}</legend>${COLORS.map(c=>`<label><input type="radio" name="${id}" value="${c}"${c===f.value?' checked':''} aria-label="Colore ${c}"><span style="background:${c}"></span></label>`).join('')}</fieldset>`;
+  return `<label>${l}<input id="${id}" type="${f.type||'text'}" value="${esc(f.value)}"${f.ph?` placeholder="${esc(f.ph)}"`:''}${f.step?` step="${f.step}" min="0"`:''}></label>${f.after||''}`}
+function sheet(title,fields,onSave,onDel){
+  dlg.innerHTML=`<form id="sf"><div class="sh"><h2>${esc(title)}</h2><button type="button" id="sx">Chiudi</button></div>${fields.map(fld).join('')}<div class="btns end">${onDel?'<button type="button" class="del" id="sd">Elimina</button>':''}<button class="pri">Salva</button></div></form>`;
+  $('#sx').onclick=()=>dlg.close();
+  if(onDel)$('#sd').onclick=()=>{dlg.close();onDel()};
+  $('#sf').onsubmit=e=>{e.preventDefault();const v={};
+    fields.forEach(f=>{if(f.type==='color')v[f.id]=(dlg.querySelector(`input[name="f-${f.id}"]:checked`)||{}).value||COLORS[0];else{const el=$('#f-'+f.id);v[f.id]=el?el.value.trim():''}});
+    if(fields.some(f=>f.req&&!v[f.id])){toast('Compila i campi con *');return}
+    const err=onSave(v);if(err){toast(err);return}
+    dlg.close();save();render(true)};
+  try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}
+
+function editGoal(id){const g=id?goalBy(id):null,t=today();
+  sheet(g?'Modifica goal':'Nuovo goal',[
+    {id:'title',label:'Goal',value:g?.title,req:1,ph:'Es. Correre una mezza maratona'},
+    {id:'why',label:'Il desiderio: perché lo vuoi',type:'textarea',value:g?.why},
+    {id:'start',label:'Inizio',type:'date',value:g?.start||t},
+    {id:'target',label:'Traguardo',type:'date',value:g?.target||addD(t,90)},
+    {id:'color',label:'Colore',type:'color',value:g?.color||COLORS[S.goals.length%COLORS.length]}],
+  v=>{if(v.target&&v.start&&v.target<v.start)return 'Il traguardo è prima dell\'inizio';
+    if(g)Object.assign(g,v);else{const n={id:uid(),...v,milestones:[],actions:[]};S.goals.push(n);setTimeout(()=>{location.hash='#g-'+n.id})}},
+  g?()=>withUndo('Goal eliminato',()=>{S.goals=S.goals.filter(x=>x.id!==g.id);if(location.hash==='#g-'+g.id)location.hash='#goals'}):null)}
+
+function editMs(gid,id){const g=goalBy(gid);if(!g)return;const m=id?g.milestones.find(x=>x.id===id):null;
+  sheet(m?'Modifica tappa':'Nuova tappa',[
+    {id:'title',label:'Tappa',value:m?.title,req:1,ph:'Es. Primo traguardo intermedio'},
+    {id:'date',label:'Data',type:'date',value:m?.date||g.target||''}],
+  v=>{if(m)Object.assign(m,v);else g.milestones.push({id:uid(),...v})},
+  m?()=>withUndo('Tappa eliminata',()=>{const gg=goalBy(gid);gg.milestones=gg.milestones.filter(x=>x.id!==m.id);gg.actions.forEach(a=>{if(a.milestoneId===m.id)a.milestoneId=''})}):null)}
+
+function editAction(id,gid){
+  if(!S.goals.length){toast('Crea prima un goal');editGoal(null);return}
+  const f=id?findA(id):null,a=f?.a,g0=f?.g||goalBy(gid)||S.goals[0],t=today();
+  const msOpts=g=>[['','— nessuna —'],...[...g.milestones].sort((x,y)=>(x.date||'')<(y.date||'')?-1:1).map(m=>[m.id,m.title])];
+  const r=a&&!a.done&&P.res[a.id];
+  sheet(a?'Modifica azione':'Nuova azione',[
+    {id:'title',label:'Azione',value:a?.title,req:1,ph:'Es. Chiamare il medico sportivo'},
+    {id:'goal',label:'Goal',type:'select',value:g0.id,options:S.goals.map(g=>[g.id,g.title])},
+    {id:'ms',label:'Tappa',type:'select',value:a?.milestoneId||'',options:msOpts(g0)},
+    {id:'hours',label:'Durata stimata (ore)',type:'number',step:'0.5',value:a?(+a.hours>0?a.hours:''):1,ph:'1',
+      after:r?`<p class="mut small" style="margin:0">Pianificata: inizio ${fmt(r.start)}${r.miss>0?` · <span class="miss">mancano ${fh(r.miss)}</span>`:''}</p>`:''},
+    {id:'due',label:'Scadenza',type:'date',value:a?a.due:addD(t,7)},
+    {id:'start',label:'Inizio desiderato (facoltativo)',type:'date',value:a?.start||''},
+    {id:'place',label:'Luogo (facoltativo)',type:'select',value:a?.placeId||'',options:[['','— nessuno —'],...S.places.map(p=>[p.id,p.name])]},
+    {id:'notes',label:'Note',type:'textarea',value:a?.notes}],
+  v=>{if(v.start&&v.due&&v.due<v.start)return 'La scadenza è prima dell\'inizio';
+    const h=parseFloat(String(v.hours).replace(',','.'));
+    const ng=goalBy(v.goal)||g0,d={title:v.title,milestoneId:v.ms,start:v.start,due:v.due,placeId:v.place,notes:v.notes,hours:h>0?h:''};
+    if(a){Object.assign(a,d);if(ng!==f.g){f.g.actions=f.g.actions.filter(x=>x!==a);ng.actions.push(a)}}
+    else ng.actions.push({id:uid(),done:false,...d})},
+  a?()=>withUndo('Azione eliminata',()=>{const r=findA(a.id);if(r)r.g.actions=r.g.actions.filter(x=>x.id!==a.id)}):null);
+  $('#f-goal').onchange=e=>{const g=goalBy(e.target.value);$('#f-ms').innerHTML=msOpts(g).map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('')}}
+
+function editPlace(id){const p=id?S.places.find(x=>x.id===id):null;
+  sheet(p?'Modifica luogo':'Nuovo luogo',[
+    {id:'name',label:'Nome',value:p?.name,req:1,ph:'Es. Ufficio, palestra, ferramenta'},
+    {id:'coord',label:'Coordinate (lat, lng)',value:p?`${p.lat}, ${p.lng}`:'',req:1,ph:'43.7166, 10.3966',after:'<button type="button" id="here">Usa la mia posizione attuale</button><p class="mut small" style="margin:0">Oppure in Google Maps tieni premuto sul punto e copia le coordinate.</p>'},
+    {id:'r',label:'Raggio (metri)',type:'number',value:p?.r||200}],
+  v=>{const m=v.coord.match(/(-?\d+(?:\.\d+)?)[,;\s]+(-?\d+(?:\.\d+)?)/);
+    if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180)return 'Coordinate non valide (es. 43.7166, 10.3966)';
+    const d={name:v.name,lat:+m[1],lng:+m[2],r:Math.max(30,+v.r||200)};
+    if(p)Object.assign(p,d);else S.places.push({id:uid(),...d})},
+  p?()=>withUndo('Luogo eliminato',()=>{S.places=S.places.filter(x=>x.id!==p.id);S.goals.forEach(g=>g.actions.forEach(a=>{if(a.placeId===p.id)a.placeId=''}))}):null);
+  $('#here').onclick=()=>{
+    const set=q=>{$('#f-coord').value=q.lat.toFixed(5)+', '+q.lng.toFixed(5)};
+    if(pos&&Date.now()-pos.at<120000){set(pos);return}
+    try{navigator.geolocation.getCurrentPosition(r=>set({lat:r.coords.latitude,lng:r.coords.longitude}),e=>toast('Posizione non disponibile qui'),{timeout:20000})}catch(e){toast('Posizione non disponibile qui')}}}
+
+/* ---------- utilità ---------- */
+let tt;
+function toast(m,u){const el=$('#toast');el.innerHTML=`<span>${esc(m)}</span>`+(u?'<button id="undoB">Annulla</button>':'');el.classList.add('on');
+  if(u)$('#undoB').onclick=()=>{u();el.classList.remove('on')};clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),u?6000:2600)}
+function withUndo(msg,fn){const snap=JSON.stringify(S);fn();save();render(true);toast(msg,()=>{S=norm(JSON.parse(snap));save();render(true)})}
+async function copyText(s,ok,fb){try{await navigator.clipboard.writeText(s);toast(ok)}catch(e){fb&&fb(s)}}
+function download(){try{const u=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='rotta-backup-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Se il download non parte, usa Copia backup')}catch(e){toast('Download non disponibile: usa Copia backup')}}
+async function restore(){let txt=$('#imp').value.trim();const fl=$('#impf').files?.[0];if(!txt&&fl)txt=await fl.text();
+  if(!txt){toast('Incolla un backup o scegli un file');return}
+  try{const d=JSON.parse(txt);if(!Array.isArray(d.goals))throw 0;withUndo('Backup ripristinato',()=>{S=norm(d)})}catch(e){toast('Backup non valido')}}
+function goTo(v){const[k,id]=[v.slice(0,v.indexOf(':')),v.slice(v.indexOf(':')+1)];
+  if(k==='a')editAction(id);else if(k==='na'){location.hash='#g-'+id;setTimeout(()=>editAction(null,id),50)}else if(k==='g')location.hash='#g-'+id}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const {act,id,v}=b.dataset;
+  switch(act){
+  case 'toggle':{const f=findA(id);if(!f)break;f.a.done=!f.a.done;f.a.doneAt=f.a.done?today():'';save();render(true);
+    if(f.a.done)toast('Fatta!',()=>{f.a.done=false;save();render(true)});break}
+  case 'editAction':editAction(id);break;
+  case 'newAction':editAction(null,id);break;
+  case 'newGoal':editGoal(null);break;
+  case 'editGoal':editGoal(id);break;
+  case 'newMs':editMs(id,null);break;
+  case 'editMs':editMs(b.dataset.g,id);break;
+  case 'newPlace':editPlace(null);break;
+  case 'editPlace':editPlace(id);break;
+  case 'range':rm.range=v;render(true);break;
+  case 'go':goTo(v);break;
+  case 'dismiss':S.dismissed[id]=today();save();render(true);toast('Suggerimento nascosto',()=>{delete S.dismissed[id];save();render(true)});break;
+  case 'apply':{
+    if(b.dataset.src==='loc'){const s=copilot().find(x=>x.k===id);if(s)applyProp(s.ops)}
+    else{const p=(S.ai.proposals||[]).find(x=>x.id===id);if(p)applyProp(p.ops,()=>{p.done=true})}
+    break}
+  case 'aiRun':aiRun('');break;
+  case 'aiAsk':{const q=$('#aiq').value.trim();if(!q){toast('Scrivi la tua richiesta');break}aiRun(q);break}
+  case 'aiCopy':{aiPendingQ=$('#aiq').value.trim();copyText(buildPrompt(aiPendingQ),'Richiesta copiata: incollala in una chat con Claude',s=>{$('#aia').value=s;toast('Copia non riuscita: seleziona il testo nel riquadro e copialo')});break}
+  case 'aiPaste':{const txt=$('#aia').value;const i=txt.indexOf('{'),j=txt.lastIndexOf('}');
+    try{if(i<0||j<i)throw 0;ingest(JSON.parse(txt.slice(i,j+1)),aiPendingQ);aiPendingQ='';render(true);toast('Risposta letta')}catch(e){toast('Non trovo una risposta valida: incolla tutto il testo di Claude')}break}
+  case 'geoOn':S.settings.geo=true;save();geoStart();render(true);break;
+  case 'geoRetry':geoErr='';watch=null;geoStart();render(true);break;
+  case 'notifOn':notifOn();break;
+  case 'notifOff':S.settings.notif=false;save();render(true);break;
+  case 'notifTest':notify('Rotta · report del mattino',morningLine(),'test').then(ok=>toast(ok?'Notifica inviata':'Notifiche non disponibili qui: attivale o installa l\'app'));break;
+  case 'copyBk':copyText(JSON.stringify(S),'Backup copiato negli appunti',s=>{$('#imp').value=s;toast('Copia non riuscita: il testo è nel riquadro sotto')});break;
+  case 'dlBk':download();break;
+  case 'restore':restore();break;
+  case 'clearSample':withUndo('Dati di esempio eliminati',()=>{S=norm({goals:[],places:[],settings:S.settings})});break;
+  case 'reset':withUndo('Tutti i dati eliminati',()=>{S=norm({goals:[],places:[],settings:S.settings})});break;
+  }});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='rmacts'){rm.acts=t.checked;render(true)}
+  else if(t.id==='hour'&&/^\d\d:\d\d$/.test(t.value)){S.settings.hour=t.value;save();toast('Salvato')}
+  else if(t.id==='cap'){S.settings.cap=Math.max(.5,parseFloat(t.value)||2);save();render(true);toast('Salvato: pianificazione ricalcolata')}
+  else if(t.id==='near'){S.settings.near=Math.max(0,+t.value||0);save();toast('Salvato')}});
+addEventListener('hashchange',()=>render());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){P=plan();checkNotif();checkPlaces();if(!dlg.open)render(true)}});
+
+$('#date').textContent=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+render();
+try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(()=>{if(S.settings.notif)regSync()}).catch(()=>{})}catch(e){}
+mirror();geoStart();checkNotif();
+setInterval(()=>{P=plan();checkNotif()},5*60e3);
+(async()=>{try{sampleFn=await window.claude?.use?.('sample')||null}catch(e){sampleFn=null}if(sampleFn&&view()==='copilota'&&!dlg.open)render(true)})();
+}
+</script>
+</body>
+</html>
