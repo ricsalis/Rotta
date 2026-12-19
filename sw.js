@@ -1,5 +1,5 @@
 // Rotta service worker: app offline + promemoria in background (Periodic Background Sync, Chrome Android)
-const V = 'rotta-v2';
+const V = 'rotta-v3';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -17,6 +17,12 @@ self.addEventListener('activate', e => {
 // Cache-first con aggiornamento in background
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Pagina: prima la rete (così gli aggiornamenti arrivano subito), poi la copia offline
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(V).then(x => x.put('index.html', c)); return r; })
+      .catch(() => caches.match('index.html').then(r => r || caches.match('./'))));
+    return;
+  }
   e.respondWith(caches.open(V).then(async c => {
     const hit = await c.match(e.request, { ignoreSearch: true });
     const net = fetch(e.request).then(r => {
