@@ -510,11 +510,12 @@ function vMore(){
   <section class="card"><h2>Suggerimenti per luogo</h2>
   <label>Suggerisci le azioni in scadenza entro (giorni)<input id="near" type="number" min="0" value="${esc(S.settings.near)}"></label>
   <p class="mut small">Le azioni senza scadenza vengono sempre suggerite; quelle con data di inizio futura no.</p>${geoCard()}</section>
-  <section class="card"><h2>Backup</h2><p class="mut small">I dati restano solo su questo dispositivo. Fai un backup ogni tanto.</p>
+  <section class="card"><h2>Importa e backup</h2><p class="mut small">I dati restano solo su questo dispositivo. Fai un backup ogni tanto.</p>
   <div class="btns"><button data-act="copyBk">Copia backup</button><button data-act="dlBk">Scarica file</button></div>
-  <label style="margin-top:12px">Ripristina da backup<textarea id="imp" rows="3" placeholder="Incolla qui il testo del backup"></textarea></label>
-  <label>Oppure scegli il file<input type="file" id="impf" accept=".json,application/json"></label>
-  <button data-act="restore">Ripristina</button></section>
+  <label style="margin-top:12px">Importa goal o ripristina un backup<textarea id="imp" rows="3" placeholder="Incolla qui il testo"></textarea></label>
+  <label>Oppure scegli il file<input type="file" id="impf"></label>
+  <p class="mut small">Un file di import aggiunge goal senza toccare quelli che hai; un backup sostituisce tutto (con Annulla).</p>
+  <button class="pri" data-act="restore">Importa</button></section>
   <section class="card"><h2>Installa sul telefono</h2><p class="small">Apri Rotta in Chrome, menu ⋮ → <b>Installa app</b> (o Aggiungi a schermata Home). Da installata funziona offline e può inviarti i promemoria.</p></section>
   <section class="card"><h2>Dati</h2><div class="btns">${S.sample?'<button data-act="clearSample">Elimina dati di esempio</button>':''}<button class="del" data-act="reset">Ricomincia da zero</button></div></section>`}
 
@@ -610,7 +611,14 @@ async function copyText(s,ok,fb){try{await navigator.clipboard.writeText(s);toas
 function download(){try{const u=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='rotta-backup-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Se il download non parte, usa Copia backup')}catch(e){toast('Download non disponibile: usa Copia backup')}}
 async function restore(){let txt=$('#imp').value.trim();const fl=$('#impf').files?.[0];if(!txt&&fl)txt=await fl.text();
   if(!txt){toast('Incolla un backup o scegli un file');return}
-  try{const d=JSON.parse(txt);if(!Array.isArray(d.goals))throw 0;withUndo('Backup ripristinato',()=>{S=norm(d)})}catch(e){toast('Backup non valido')}}
+  let d;try{d=JSON.parse(txt);if(!Array.isArray(d.goals))throw 0}catch(e){toast('File non valido');return}
+  if(d.import){const snap=JSON.stringify(S);if(S.sample){S.goals=[];S.places=[];S.sample=false}
+    const ids=new Set(S.goals.map(g=>g.id)),tit=new Set(S.goals.map(g=>String(g.title).trim().toLowerCase()));let n=0;
+    d.goals.forEach(g=>{if(!g||!g.title||ids.has(g.id)||tit.has(String(g.title).trim().toLowerCase()))return;S.goals.push({milestones:[],actions:[],...g,id:g.id||uid()});n++});
+    (d.places||[]).forEach(p=>{if(p&&p.id&&!S.places.some(x=>x.id===p.id))S.places.push(p)});
+    S=norm(S);save();$('#imp').value='';location.hash='#goals';render();
+    toast(n?(n===1?'1 goal aggiunto':n+' goal aggiunti'):'Questi goal ci sono già',()=>{S=norm(JSON.parse(snap));save();render(true)});return}
+  withUndo('Backup ripristinato',()=>{S=norm(d)})}
 function goTo(v){const[k,id]=[v.slice(0,v.indexOf(':')),v.slice(v.indexOf(':')+1)];
   if(k==='a')editAction(id);else if(k==='na'){location.hash='#g-'+id;setTimeout(()=>editAction(null,id),50)}else if(k==='g')location.hash='#g-'+id}
 
