@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rotta · importa</title>
+<meta name="theme-color" content="#0b0b0b">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f1f1ef)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box}
+main{max-width:420px;text-align:center}
+.big{background:#b8f5d0;color:#0b0b0b;border-radius:16px;padding:24px;margin-bottom:20px}
+h1{font-size:32px;margin:0 0 8px}
+a{display:inline-block;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;padding:14px 24px;border-radius:12px}
+</style>
+</head>
+<body>
+<main><div class="big"><h1 id="t">Importo…</h1><p id="m">Un momento.</p></div><a href="./#goals">Apri Rotta</a></main>
+<script>
+{
+const KEY='rotta.v1';
+const T=document.getElementById('t'),M=document.getElementById('m');
+async function run(){
+  const h=location.hash.match(/^#d=(.+)$/);
+  if(!h){T.textContent='Niente da importare';M.textContent='Il link non contiene dati.';return}
+  const b64=h[1].replace(/-/g,'+').replace(/_/g,'/');
+  const bin=Uint8Array.from(atob(b64+'='.repeat((4-b64.length%4)%4)),c=>c.charCodeAt(0));
+  const txt=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  const d=JSON.parse(txt);
+  let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(!S||!Array.isArray(S.goals))S={goals:[],places:[]};
+  if(S.sample){S.goals=[];S.places=[];S.sample=false}
+  const ids=new Set(S.goals.map(g=>g.id)),tit=new Set(S.goals.map(g=>String(g.title).trim().toLowerCase()));
+  let n=0;
+  for(const g of d.goals||[]){if(!g||!g.title||ids.has(g.id)||tit.has(String(g.title).trim().toLowerCase()))continue;S.goals.push(g);n++}
+  S.places=S.places||[];
+  localStorage.setItem(KEY,JSON.stringify(S));
+  history.replaceState(null,'',location.pathname);
+  T.textContent=n?(n===1?'1 goal aggiunto':n+' goal aggiunti'):'Già importati';
+  M.textContent=n?'I goal che avevi sono rimasti com\'erano.':'Questi goal sono già in Rotta.';
+}
+run().catch(e=>{T.textContent='Import non riuscito';M.textContent='Apri questo link in Chrome e riprova.'});
+}
+</script>
+</body>
+</html>
